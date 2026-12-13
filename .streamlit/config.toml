@@ -1,0 +1,37 @@
+[theme]
+base = "dark"
+primaryColor = "#9385CC"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#141E30"
+textColor = "#E8EDF5"
+font = "sans-serif"
+baseRadius = "0.85rem"
+buttonRadius = "full"
+borderColor = "#29354A"
+dataframeBorderColor = "#29354A"
+dataframeHeaderBackgroundColor = "#1B273C"
+dataframeHeaderTextColor = "#D4DCEC"
+showWidgetBorder = true
+showSidebarBorder = true
+blueColor = "#9385CC"
+blueTextColor = "#C3BAE5"
+blueBackgroundColor = "#1C233B"
+greenColor = "#65A69B"
+yellowColor = "#C1A16C"
+yellowTextColor = "#DBC399"
+yellowBackgroundColor = "#29251F"
+orangeColor = "#C1A16C"
+redColor = "#BE7B86"
+redTextColor = "#E4B1BA"
+redBackgroundColor = "#30232D"
+violetColor = "#9385CC"
+grayColor = "#8290A8"
+linkColor = "#B8ACDF"
+chartCategoricalColors = ["#9385CC", "#718BB0", "#65A69B", "#B1A7CC", "#596E91", "#8C96AE"]
+chartSequentialColors = ["#1A243A", "#35375B", "#535078", "#756A9F", "#A99BD3"]
+
+[theme.sidebar]
+backgroundColor = "#0E1727"
+secondaryBackgroundColor = "#182337"
+textColor = "#E8EDF5"
+borderColor = "#29354A"

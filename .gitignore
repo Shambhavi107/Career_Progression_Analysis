@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+.streamlit/secrets.toml
+Career_Progression_Project_Instructions.pdf
+data/Palo Alto Networks.csv
+.vscode/
