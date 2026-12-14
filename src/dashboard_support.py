@@ -17,7 +17,7 @@ import streamlit as st
 from src.auth_support import require_authenticated_user
 from src.clustering import ClusteringResult, run_clustering
 from src.data_loader import (
-    DEFAULT_DATA_PATH, DatasetLoadError, ValidationReport, load_data, validate_data,
+    DEFAULT_DATA_PATH, DatasetLoadError, ValidationReport, ensure_local_dataset, load_data, validate_data,
 )
 from src.preprocessing import preprocess_data
 from src.dashboard_theme import LEVEL_COLORS, style_chart
@@ -128,6 +128,7 @@ def _cached_dashboard_data(source_path: str, source_digest: str) -> DashboardDat
 
 def load_dashboard_data() -> DashboardData:
     """Read the supplied source; filters cannot affect this cache key."""
+    ensure_local_dataset()
     try:
         digest = hashlib.sha256(DEFAULT_DATA_PATH.read_bytes()).hexdigest()
     except OSError as error:

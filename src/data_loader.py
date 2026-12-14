@@ -8,16 +8,24 @@ values, drops rows, changes source values, or creates employee identifiers.
 from collections import Counter
 import csv
 from dataclasses import dataclass
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from threading import Lock
 from typing import Sequence
+from urllib.parse import quote, urlsplit
 
 import pandas as pd
 from pandas.api.types import is_bool_dtype, is_integer_dtype
+import requests
+import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 
 
 DEFAULT_DATA_PATH = (
     Path(__file__).resolve().parents[1] / "data" / "Palo Alto Networks.csv"
 )
+_DATASET_DOWNLOAD_LOCK = Lock()
 
 REQUIRED_COLUMNS = (
     "Age",
@@ -93,6 +101,88 @@ class DatasetLoadError(OSError):
 
 class DatasetValidationError(ValueError):
     """The source does not meet the documented schema or value checks."""
+
+
+def ensure_local_dataset() -> Path:
+    """Provision only a missing default CSV; leave existing local files alone.
+
+    Storage credentials stay server-side and are read only for the fallback.
+    Validate a private temporary copy with ``load_data`` before publishing it
+    atomically without replacing any file another process may have created.
+    """
+    path = DEFAULT_DATA_PATH
+    with _DATASET_DOWNLOAD_LOCK:
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            raise DatasetLoadError("Could not access the local dataset.") from None
+        else:
+            return path
+
+        try:
+            storage = st.secrets["supabase_storage"]
+            url = os.environ.get("SUPABASE_URL") or st.secrets["supabase"]["url"]
+            key, bucket, object_path = (
+                storage["secret_key"], storage["bucket"], storage["file_path"],
+            )
+            if not all(isinstance(value, str) and value for value in (url, key, bucket, object_path)):
+                raise ValueError
+            url = url.strip().rstrip("/")
+            target = urlsplit(url)
+            if (target.scheme != "https" or not target.hostname or target.username
+                    or target.password or target.path or target.query or target.fragment
+                    or target.port not in (None, 443) or any(char.isspace() for char in url)
+                    or not key.startswith("sb_secret_") or len(key) <= len("sb_secret_")
+                    or any(char.isspace() for char in key)
+                    or bucket in (".", "..") or "/" in bucket or "\\" in bucket
+                    or "\\" in object_path
+                    or any(part in ("", ".", "..") for part in object_path.split("/"))
+                    or any(ord(char) < 32 or ord(char) == 127 for char in bucket + object_path)):
+                raise ValueError
+        except (KeyError, ValueError, TypeError, AttributeError, OSError, StreamlitSecretNotFoundError):
+            raise DatasetLoadError(
+                "Private dataset Storage is not configured correctly. Check the server secrets."
+            ) from None
+
+        endpoint = (f"{url}/storage/v1/object/authenticated/"
+                    f"{quote(bucket, safe='')}/{quote(object_path, safe='/')}")
+        temporary_path = None
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                with requests.get(
+                    endpoint, headers={"apikey": key}, stream=True,
+                    timeout=(5, 30), allow_redirects=False, verify=True,
+                ) as response:
+                    if response.status_code != 200:
+                        raise DatasetLoadError("The private dataset download failed. Check Storage access.")
+                    with NamedTemporaryFile(
+                        mode="wb", dir=path.parent, prefix=".dataset-", delete=False,
+                    ) as handle:
+                        temporary_path = Path(handle.name)
+                        for chunk in response.iter_content(chunk_size=64 * 1024):
+                            handle.write(chunk)
+                load_data(temporary_path)
+                try:
+                    # A hard link publishes the complete, validated file and
+                    # fails atomically if the destination already exists.
+                    os.link(temporary_path, path)
+                except FileExistsError:
+                    pass
+            finally:
+                if temporary_path is not None:
+                    temporary_path.unlink(missing_ok=True)
+        except requests.RequestException:
+            raise DatasetLoadError("The private dataset download failed. Please try again later.") from None
+        except DatasetValidationError:
+            raise DatasetValidationError("The downloaded dataset failed the existing CSV validation.") from None
+        except DatasetLoadError:
+            raise
+        except OSError:
+            raise DatasetLoadError("The private dataset could not be stored safely.") from None
+        return path
 
 
 @dataclass(frozen=True)

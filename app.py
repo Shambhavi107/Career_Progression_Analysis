@@ -32,6 +32,7 @@ page = st.navigation([
     st.Page("pages/2_Promotion_Gap.py", title="Promotion Gap Monitor"),
     st.Page("pages/3_Retention_Opportunities.py", title="Retention Opportunities"),
     st.Page("pages/4_Managerial_Insights.py", title="Managerial Insights"),
+    st.Page("pages/5_Reports.py", title="Executive Summary & Report"),
 ])
 
 with st.container(key="dashboard_hero"):
